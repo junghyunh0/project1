@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>종합 상세 날씨 정보 웹 (최종)</title>
+    
+    <style>
+/* -------------------------------------------------------------------------
+    기본 스타일 및 UI 레이아웃
+---------------------------------------------------------------------------- */
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+    background-color: #add8e6;
+    color: #333;
+    transition: background-color 1s ease-in-out; 
+    position: relative;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+main {
+    background-color: rgba(255, 255, 255, 0.9);
+    padding: 30px;
+    border-radius: 15px;
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+    width: 90%;
+    max-width: 800px;
+    margin-top: 50px;
+    margin-bottom: 50px;
+    z-index: 10;
+    position: relative;
+}
+
+header { text-align: center; margin-bottom: 20px; color: #2c3e50; }
+h1, h2 { color: #2c3e50; }
+hr { border: 0; height: 1px; background-color: #ddd; margin: 30px 0; }
+#search-section { display: flex; gap: 10px; margin-bottom: 30px; justify-content: center; }
+/* ⭐️ 수정: datalist 연결을 위한 list 속성 추가 */
+#city-input { flex-grow: 1; padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 1em; list="city-options"; }
+#search-button { padding: 12px 20px; background-color: #007bff; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 1em; }
+
+#current-weather-summary { text-align: center; margin-bottom: 30px; }
+#current-city { font-size: 2.5em; margin-bottom: 10px; color: #34495e; }
+#current-icon { font-size: 5em; margin-bottom: 10px; line-height: 1; }
+#current-temp { font-size: 4em; font-weight: bold; color: #e74c3c; margin-top: -10px; }
+#current-description { font-size: 1.5em; color: #7f8c8d; margin-top: 5px; }
+
+.data-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px; text-align: center; }
+.data-item { background-color: #f8f9fa; padding: 15px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1); }
+.data-value { font-size: 1.5em; font-weight: bold; color: #34495e; }
+
+#clothing-recommendation { text-align: center; background-color: #e9f7ef; padding: 20px; border-radius: 10px; margin-top: 30px; }
+#clothing-recommendation h2 { color: #28a745; }
+
+.forecast-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 15px; text-align: center; }
+.forecast-item, .daily-forecast-item { background-color: #f8f9fa; padding: 10px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); font-size: 0.9em; }
+
+#warning-alert { animation: pulse 1.5s infinite alternate; }
+@keyframes pulse { from { opacity: 1; } to { opacity: 0.7; } }
+
+/* -------------------------------------------------------------------------
+    날씨별 배경 그래픽 애니메이션 (CSS 클래스)
+---------------------------------------------------------------------------- */
+
+body.weather-clear { background: linear-gradient(to top, #87CEEB, #e0f2f7); }
+body.weather-rain { background: linear-gradient(to top, #5f7b8b, #a5b6c3); position: relative; }
+body.weather-rain::before {
+    content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background-image: url('data:image/svg+xml;charset=UTF-8,<svg width="10" height="10" viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg"><circle cx="5" cy="5" r="1.5" fill="rgba(255, 255, 255, 0.6)"/></svg>');
+    background-size: 10px 10px; animation: rain-effect 0.8s linear infinite; z-index: 1;
+}
+@keyframes rain-effect { from { background-position: 0 0; } to { background-position: 100px 100px; } }
+
+body.weather-snow { background: linear-gradient(to top, #e0e6ec, #f0f4f7); position: relative; }
+body.weather-snow::before {
+    content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background-image: url('data:image/svg+xml;charset=UTF-8,<svg width="10" height="10" viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg"><circle cx="5" cy="5" r="1.5" fill="rgba(255, 255, 255, 0.8)"/></svg>');
+    background-size: 10px 10px; animation: snow-effect 2s linear infinite; z-index: 1;
+}
+@keyframes snow-effect { from { background-position: 0 0; } to { background-position: 100px 500px; } }
+
+body.weather-thunderstorm { background: linear-gradient(to top, #36454F, #5f6a73); position: relative; }
+body.weather-thunderstorm::after {
+    content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background-color: rgba(255, 255, 0, 0.4); opacity: 0; animation: lightning-flash 8s infinite; z-index: 2;
+}
+@keyframes lightning-flash { 0%, 100% { opacity: 0; } 50% { opacity: 0; } 50.1% { opacity: 1; } 50.2% { opacity: 0; } 50.3% { opacity: 1; } 50.4% { opacity: 0; } }
+
+body.weather-clouds, body.weather-fog, body.weather-atmosphere { background: linear-gradient(to top, #b0c4de, #dbe9f1); }
+    
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🌏 종합 상세 날씨 정보</h1>
+    </header>
+
+    <main>
+        <section id="search-section">
+            <input type="text" id="city-input" placeholder="도시 또는 지역 이름 입력 (예: 서울, Tokyo)" list="city-options">
+            <button id="search-button">날씨 검색</button>
+            
+            <datalist id="city-options">
+                </datalist>
+        </section>
+
+        <section id="warning-alert" style="display:none; background-color: #ffdddd; color: #cc0000; padding: 10px; border-radius: 5px; margin-bottom: 20px;">
+            <h2>⚠️ 기상 특보 발효 중</h2>
+            <p id="alert-message">특보 내용을 표시할 공간입니다.</p>
+        </section>
+
+        <section id="current-weather-summary">
+            <h2 id="current-city">지역명</h2>
+            <div id="current-icon" style="font-size: 3em;">?</div> 
+            <div id="current-temp" class="weather-main-info">--°C</div>
+            <div id="current-description" class="weather-main-info">날씨 상태</div>
+            
+            <div class="temp-range">
+                <span id="max-temp">최고: --°C</span> / <span id="min-temp">최저: --°C</span>
+            </div>
+        </section>
+
+        <hr>
+
+        <section id="detailed-conditions">
+            <h2>상세 기상 수치</h2>
+            <div class="data-grid">
+                <div class="data-item"><strong>체감 온도</strong><div id="feels-like-temp" class="data-value">--°C</div></div>
+                <div class="data-item"><strong>습도</strong><div id="humidity" class="data-value">--%</div></div>
+                <div class="data-item"><strong>기압</strong><div id="pressure" class="data-value">-- hPa</div></div>
+                <div class="data-item"><strong>풍속</strong><div id="wind-speed" class="data-value">-- m/s</div></div>
+                <div class="data-item"><strong>풍향</strong><div id="wind-direction" class="data-value">--</div></div>
+                <div class="data-item"><strong>자외선 지수</strong><div id="uv-index" class="data-value">--</div></div>
+                <div class="data-item"><strong>일출 시간</strong><div id="sunrise-time" class="data-value">--:--</div></div>
+                <div class="data-item"><strong>일몰 시간</strong><div id="sunset-time" class="data-value">--:--</div></div>
+                <div class="data-item"><strong>미세먼지 (PM10)</strong><div id="dust-pm10" class="data-value">--</div></div>
+                <div class="data-item"><strong>초미세먼지 (PM2.5)</strong><div id="dust-pm25" class="data-value">--</div></div>
+            </div>
+        </section>
+
+        <hr>
+        
+        <section id="clothing-recommendation">
+            <h2>🧥 오늘의 추천 옷차림</h2>
+            <div id="current-clothing-advice">
+                <p id="clothing-detail">검색을 통해 체감 온도에 맞는 옷차림 정보를 확인하세요.</p>
+            </div>
+        </section>
+
+        <hr>
+
+        <section id="short-term-forecast">
+            <h2>단기 예보 (5일/3시간 간격)</h2>
+            <div id="forecast-list" class="forecast-grid">
+                <p style="grid-column: 1 / -1; color: #777;">날씨 검색 후 데이터가 여기에 표시됩니다...</p>
+            </div>
+        </section>
+
+        <hr>
+
+        <section id="weekly-forecast">
+            <h2>🗓️ 주간 예보 (5일)</h2>
+            <div id="weekly-forecast-list" class="forecast-grid">
+                <p style="grid-column: 1 / -1; color: #777;">*이 정보는 별도 OpenWeatherMap Daily Forecast API가 필요합니다.*</p>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <p>&copy; 날씨 웹 서비스 (데이터 출처: OpenWeatherMap)</p>
+    </footer>
+
+    <script>
+        // ⭐️ 1. 당신의 OpenWeatherMap API Key ⭐️
+        const API_KEY = "85e350ab5a63ff53268a1a393c9ed6ca";
+        const CURRENT_URL = "https://api.openweathermap.org/data/2.5/weather"; // 현재 날씨
+        const FORECAST_URL = "https://api.openweathermap.org/data/2.5/forecast"; // 5일/3시간 예보
+
+        document.getElementById('search-button').addEventListener('click', fetchWeatherData);
+        
+        // Enter 키 이벤트 리스너 추가
+        document.getElementById('city-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' || e.keyCode === 13) {
+                e.preventDefault(); 
+                fetchWeatherData();
+            }
+        });
+        
+        // ⭐️ 자동 완성 기능: 입력 시 목록 업데이트 ⭐️
+        const cityInput = document.getElementById('city-input');
+        const cityOptions = document.getElementById('city-options');
+
+        // 자동 완성을 위한 주요 도시 목록 (한글 및 영문)
+        const CITIES = [
+            '서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '제주', '수원', '창원', 
+            'Seoul', 'Busan', 'Daegu', 'Incheon', 'London', 'Tokyo', 'New York', 'Paris', 'Berlin'
+        ];
+
+        cityInput.addEventListener('input', function() {
+            const inputVal = cityInput.value.toLowerCase();
+            cityOptions.innerHTML = ''; // 기존 목록 초기화
+
+            if (inputVal.length < 1) return;
+
+            const filteredCities = CITIES.filter(city => 
+                city.toLowerCase().startsWith(inputVal)
+            );
+
+            filteredCities.forEach(city => {
+                const option = document.createElement('option');
+                option.value = city;
+                cityOptions.appendChild(option);
+            });
+        });
+
+        // 한글 도시명을 영어로 변환
+        function convertCityName(input) {
+            const lowerInput = input.toLowerCase().trim();
+            const conversionMap = {
+                '서울': 'Seoul', '부산': 'Busan', '대구': 'Daegu', '인천': 'Incheon',
+                '광주': 'Gwangju', '대전': 'Daejeon', '울산': 'Ulsan', '세종': 'Sejong',
+                '경기': 'Gyeonggi', '수원': 'Suwon', '창원': 'Changwon', '고양': 'Goyang',
+                '용인': 'Yongin', '성남': 'Seongnam', '청주': 'Cheongju', '전주': 'Jeonju',
+                '천안': 'Cheonan', '포항': 'Pohang', '김해': 'Gimhae', '제주': 'Jeju',
+                '런던': 'London', '파리': 'Paris', '뉴욕': 'New York', '도쿄': 'Tokyo',
+                '베를린': 'Berlin', '상하이': 'Shanghai', '싱가포르': 'Singapore'
+            };
+
+            return conversionMap[lowerInput] || input;
+        }
+
+        async function fetchWeatherData() {
+            const cityInputVal = document.getElementById('city-input').value.trim();
+            if (!cityInputVal) {
+                alert("도시 이름을 입력해 주세요.");
+                return;
+            }
+
+            const searchCity = convertCityName(cityInputVal);
+
+            try {
+                // 1. 현재 날씨 API 호출
+                const currentResponse = await fetch(`${CURRENT_URL}?q=${searchCity}&appid=${API_KEY}&units=metric&lang=kr`);
+                if (!currentResponse.ok) {
+                    throw new Error(currentResponse.status === 404 ? '도시 정보를 찾을 수 없습니다.' : 'API 요청에 실패했습니다.');
+                }
+                const currentData = await currentResponse.json();
+                
+                // 2. 단기 예보 API 호출
+                const forecastResponse = await fetch(`${FORECAST_URL}?q=${searchCity}&appid=${API_KEY}&units=metric&lang=kr`);
+                const forecastData = forecastResponse.ok ? await forecastResponse.json() : { list: [] };
+
+                // 데이터 처리
+                const weatherData = processCurrentData(currentData);
+                const hourlyForecasts = processHourlyForecasts(forecastData);
+            
+                // UI 업데이트
+                updateWeatherUI(weatherData);
+                updateBackground(weatherData.mainWeather);
+                recommendClothing(weatherData.feelsLikeTemp);
+                updateForecasts(hourlyForecasts, 'forecast-list');
+                
+            } catch (error) {
+                alert(`날씨 정보를 가져오는 데 실패했습니다: ${error.message}. Live Server 상태를 확인하세요.`);
+                console.error(error);
+            }
+        }
+        
+        // --- 데이터 처리 및 변환 보조 함수 (유지) ---
+
+        function processCurrentData(data) {
+            return {
+                city: data.name,
+                mainWeather: data.weather[0].main, 
+                temp: Math.round(data.main.temp),
+                description: data.weather[0].description,
+                maxTemp: Math.round(data.main.temp_max),
+                minTemp: Math.round(data.main.temp_min),
+                feelsLikeTemp: Math.round(data.main.feels_like),
+                humidity: data.main.humidity,
+                pressure: data.main.pressure,
+                windSpeed: data.wind.speed.toFixed(1),
+                windDirection: getWindDirection(data.wind.deg),
+                icon: getWeatherIcon(data.weather[0].icon),
+                sunrise: formatTime(data.sys.sunrise, data.timezone),
+                sunset: formatTime(data.sys.sunset, data.timezone),
+                uvIndex: '--', pm10: '--', pm25: '--',
+            };
+        }
+
+        function processHourlyForecasts(data) {
+            if (!data.list || data.list.length === 0) return [];
+            
+            return data.list.slice(0, 8).map(item => {
+                const dateTime = new Date(item.dt * 1000);
+                return {
+                    time: dateTime.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }),
+                    description: item.weather[0].description,
+                    temp: Math.round(item.main.temp),
+                    pop: Math.round(item.pop * 100),
+                };
+            });
+        }
+
+        function formatTime(timestamp, timezoneOffset) {
+            const utcTime = timestamp * 1000;
+            const localTime = utcTime + timezoneOffset * 1000;
+            const date = new Date(localTime);
+            return date.toUTCString().split(' ')[4].substring(0, 5);
+        }
+
+        function getWindDirection(deg) {
+            const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+            const index = Math.round(deg / 45) % 8;
+            return directions[index];
+        }
+
+        function getWeatherIcon(iconCode) {
+            const map = {
+                '01d': '☀️', '01n': '🌙', '02d': '🌤️', '02n': '☁️',
+                '03d': '☁️', '03n': '☁️', '04d': '☁️', '04n': '☁️',
+                '09d': '🌧️', '09n': '🌧️', '10d': '🌦️', '10n': '🌧️',
+                '11d': '⛈️', '11n': '⛈️', '13d': '❄️', '13n': '❄️',
+                '50d': '🌫️', '50n': '🌫️'
+            };
+            return map[iconCode] || '❓';
+        }
+
+        // --- UI 업데이트 함수 (유지) ---
+
+        function updateBackground(weatherMain) {
+            const body = document.body;
+            body.className = ''; 
+            
+            if (weatherMain.includes('Clear')) { body.classList.add('weather-clear'); } 
+            else if (weatherMain.includes('Rain') || weatherMain.includes('Drizzle')) { body.classList.add('weather-rain'); } 
+            else if (weatherMain.includes('Thunderstorm')) { body.classList.add('weather-thunderstorm'); } 
+            else if (weatherMain.includes('Snow')) { body.classList.add('weather-snow'); } 
+            else if (weatherMain.includes('Clouds')) { body.classList.add('weather-clouds'); } 
+            else if (['Mist', 'Smoke', 'Haze', 'Fog', 'Sand', 'Dust', 'Ash', 'Squall', 'Tornado'].includes(weatherMain)) { body.classList.add('weather-fog'); }
+            else { body.classList.add('weather-atmosphere'); }
+        }
+
+        function recommendClothing(feelsLike) {
+            let advice = "";
+            if (feelsLike >= 28) { advice = "🥵 너무 더운 날씨예요. 반팔, 민소매, 반바지, 원피스처럼 최대한 시원한 옷차림이 좋아요."; } 
+            else if (feelsLike >= 23) { advice = "😊 초여름 또는 늦봄 날씨예요. 반팔, 얇은 셔츠, 면바지나 반바지가 적당합니다.";} 
+            else if (feelsLike >= 20) { advice = "😄 약간 덥거나 선선한 날씨예요. 긴팔 티셔츠, 얇은 가디건, 슬랙스가 어울립니다.";} 
+            else if (feelsLike >= 17) { advice = "🌤️ 봄이나 가을의 선선한 날씨예요. 맨투맨, 얇은 니트, 청바지 정도면 괜찮아요.";} 
+            else if (feelsLike >= 12) { advice = "🤔 살짝 쌀쌀한 날씨예요. 자켓이나 가디건, 후드티, 청바지를 추천합니다.";} 
+            else if (feelsLike >= 9) { advice = "🍂 코트 입기 좋은 늦가을 느낌이에요. 트렌치코트, 야상, 니트류가 적당합니다.";} 
+            else if (feelsLike >= 5) { advice = "🥶 겨울이 시작된 느낌이에요. 코트나 가죽자켓, 히트텍, 머플러를 챙기세요.";} 
+            else if (feelsLike >= 0) { advice = "❄️ 본격적으로 추운 겨울 날씨예요. 패딩, 두꺼운 코트, 장갑, 목도리가 필요합니다.";} 
+            else { advice = "🌬️ 한파 수준의 날씨예요. 두꺼운 패딩, 귀마개, 장갑, 목도리 등 방한용품을 꼭 챙기세요.";}
+            document.getElementById('clothing-detail').textContent = advice;
+        }
+
+        function updateWeatherUI(data) {
+            document.getElementById('current-city').textContent = data.city;
+            document.getElementById('current-icon').textContent = data.icon;
+            document.getElementById('current-temp').textContent = `${data.temp}°C`;
+            document.getElementById('current-description').textContent = data.description;
+            document.getElementById('max-temp').textContent = `최고: ${data.maxTemp}°C`;
+            document.getElementById('min-temp').textContent = `최저: ${data.minTemp}°C`;
+            document.getElementById('feels-like-temp').textContent = `${data.feelsLikeTemp}°C`;
+            document.getElementById('humidity').textContent = `${data.humidity}%`;
+            document.getElementById('pressure').textContent = `${data.pressure} hPa`;
+            document.getElementById('wind-speed').textContent = `${data.windSpeed} m/s`;
+            document.getElementById('wind-direction').textContent = data.windDirection;
+            document.getElementById('uv-index').textContent = data.uvIndex;
+            document.getElementById('sunrise-time').textContent = data.sunrise;
+            document.getElementById('sunset-time').textContent = data.sunset;
+            document.getElementById('dust-pm10').textContent = data.pm10;
+            document.getElementById('dust-pm25').textContent = data.pm25;
+
+            document.getElementById('warning-alert').style.display = (data.temp >= 30 || data.temp <= 0) ? 'block' : 'none';
+            document.getElementById('alert-message').textContent = (data.temp >= 30 ? '폭염 주의보! 수분 섭취를 생활화하세요.' : data.temp <= 0 ? '한파 주의보! 방한에 유의하세요.' : '특보 내용을 표시할 공간입니다.');
+        }
+
+        function updateForecasts(forecasts, elementId) {
+            const container = document.getElementById(elementId);
+            container.innerHTML = ''; 
+
+            if (elementId === 'forecast-list' && forecasts.length > 0) {
+                forecasts.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'forecast-item';
+                    div.innerHTML = `<p><strong>시간:</strong> ${item.time}</p>
+                                   <p><strong>예보:</strong> ${item.description}</p>
+                                   <p><strong>기온:</strong> ${item.temp}°C</p>
+                                   <p><strong>강수확률:</strong> ${item.pop}%</p>`;
+                    container.appendChild(div);
+                });
+            } else if (elementId === 'weekly-forecast-list') {
+                container.innerHTML = `<p style="grid-column: 1 / -1; color: #777;">*이 정보는 별도 OpenWeatherMap Daily Forecast API가 필요합니다.*</p>`;
+            } else {
+                 container.innerHTML = `<p style="grid-column: 1 / -1; color: #777;">데이터를 가져오는 데 실패했거나 데이터가 없습니다.</p>`;
+            }
+        }
+    </script>
+</body>
+</html>
